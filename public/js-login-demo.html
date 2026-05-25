@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Google Login Demo</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --panel: #111827;
+            --panel-border: rgba(148, 163, 184, 0.22);
+            --text: #e5e7eb;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-2: #22c55e;
+            --danger: #f87171;
+            --code-bg: rgba(15, 23, 42, 0.7);
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Arial, Helvetica, sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(circle at top left, rgba(56, 189, 248, 0.22), transparent 30%),
+                radial-gradient(circle at right bottom, rgba(34, 197, 94, 0.16), transparent 26%),
+                linear-gradient(180deg, #020617 0%, #0f172a 100%);
+        }
+
+        .wrap {
+            max-width: 980px;
+            margin: 0 auto;
+            padding: 40px 20px 60px;
+        }
+
+        .hero {
+            display: grid;
+            gap: 16px;
+            grid-template-columns: 1.4fr 1fr;
+            align-items: stretch;
+        }
+
+        .panel {
+            background: rgba(17, 24, 39, 0.84);
+            border: 1px solid var(--panel-border);
+            border-radius: 20px;
+            box-shadow: 0 24px 80px rgba(0, 0, 0, 0.32);
+            backdrop-filter: blur(18px);
+        }
+
+        .hero-copy {
+            padding: 28px;
+        }
+
+        h1 {
+            margin: 0 0 14px;
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            line-height: 1;
+        }
+
+        p {
+            color: var(--muted);
+            line-height: 1.6;
+            margin: 0 0 16px;
+        }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+
+        .btn {
+            appearance: none;
+            border: 0;
+            border-radius: 999px;
+            padding: 12px 18px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), #8b5cf6);
+            color: #fff;
+        }
+
+        .btn-secondary {
+            background: rgba(148, 163, 184, 0.12);
+            color: var(--text);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+
+        .demo {
+            padding: 24px;
+        }
+
+        .card {
+            padding: 18px;
+            border-radius: 16px;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            margin-top: 16px;
+        }
+
+        .label {
+            font-size: 12px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 8px;
+        }
+
+        pre {
+            margin: 0;
+            padding: 16px;
+            border-radius: 14px;
+            background: var(--code-bg);
+            overflow: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+            min-height: 120px;
+        }
+
+        #status {
+            color: var(--muted);
+            margin-top: 12px;
+        }
+
+        .ok { color: #86efac; }
+        .err { color: var(--danger); }
+
+        @media (max-width: 860px) {
+            .hero { grid-template-columns: 1fr; }
+        }
+    </style>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+<div class="wrap">
+    <div class="hero">
+        <section class="panel hero-copy">
+            <div class="label">Google Identity Services demo</div>
+            <h1>Sign in with Google, then verify the credential in PHP.</h1>
+            <p>
+                This page sends the Google credential returned by the frontend button to
+                <code>verify-google-token.php</code>, which verifies it with Google using cURL.
+            </p>
+            <p>
+                Replace <code>YOUR_GOOGLE_CLIENT_ID</code> before testing. The client secret stays server-side only.
+            </p>
+            <div class="actions">
+                <a class="btn btn-primary" href="google-login.php">Server-side OAuth login</a>
+                <a class="btn btn-secondary" href="google-callback.php">Callback endpoint</a>
+            </div>
+        </section>
+
+        <aside class="panel demo">
+            <div class="label">Frontend sign-in</div>
+            <div id="g_id_onload"
+                 data-client_id="YOUR_GOOGLE_CLIENT_ID"
+                 data-callback="handleCredentialResponse"
+                 data-auto_prompt="false"></div>
+            <div id="g_button"></div>
+            <div id="status">Waiting for Google credential.</div>
+            <div class="card">
+                <div class="label">Backend response</div>
+                <pre id="output">{}</pre>
+            </div>
+        </aside>
+    </div>
+</div>
+<script>
+    function renderGoogleButton() {
+        if (!window.google || !google.accounts || !google.accounts.id) {
+            setTimeout(renderGoogleButton, 150);
+            return;
+        }
+
+        google.accounts.id.initialize({
+            client_id: 'YOUR_GOOGLE_CLIENT_ID',
+            callback: handleCredentialResponse,
+        });
+
+        google.accounts.id.renderButton(document.getElementById('g_button'), {
+            theme: 'outline',
+            size: 'large',
+            shape: 'pill',
+            text: 'signin_with',
+        });
+    }
+
+    function handleCredentialResponse(response) {
+        var status = document.getElementById('status');
+        var output = document.getElementById('output');
+        status.className = '';
+        status.textContent = 'Verifying token with PHP backend...';
+
+        fetch('verify-google-token.php', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ credential: response.credential })
+        })
+        .then(function (res) {
+            return res.text().then(function (text) {
+                var payload;
+                try {
+                    payload = JSON.parse(text);
+                } catch (e) {
+                    payload = { raw: text };
+                }
+                return { ok: res.ok, payload: payload };
+            });
+        })
+        .then(function (result) {
+            output.textContent = JSON.stringify(result.payload, null, 2);
+            if (result.ok && result.payload.success) {
+                status.className = 'ok';
+                status.textContent = 'Token verified successfully.';
+            } else {
+                status.className = 'err';
+                status.textContent = 'Token verification failed.';
+            }
+        })
+        .catch(function (error) {
+            output.textContent = JSON.stringify({ error: error.message }, null, 2);
+            status.className = 'err';
+            status.textContent = 'Request failed.';
+        });
+    }
+
+    renderGoogleButton();
+</script>
+</body>
+</html>

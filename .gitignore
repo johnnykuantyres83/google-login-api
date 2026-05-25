@@ -1,0 +1,3 @@
+# Ignore runtime secrets and logs
+logs/*.log
+config/bootstrap.local.php
